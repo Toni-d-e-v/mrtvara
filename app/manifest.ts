@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Mrtvara Liga",
     short_name: "Mrtvara",
-    description: "LIQUI MOLY vs FORMULA — vječiti derbi s Mrtvare.",
+    description: "Petkovni derbi s Mrtvare — rezultati i statistika kroz sezone.",
     start_url: "/",
     display: "standalone",
     background_color: "#0a0c10",

@@ -6,14 +6,16 @@ import { X, Pencil, Check, ChevronRight } from "lucide-react";
 import type { Player, PlayerTeam } from "@/lib/types";
 import { updatePlayerTeam, updatePlayerName, deletePlayer } from "@/lib/actions";
 import KitChip from "@/components/KitChip";
-import { TEAM_LABEL } from "@/lib/ui";
+import { TeamName } from "@/components/SeasonTheme";
 
 export default function PlayerRow({
   player,
   admin,
+  seasonId,
 }: {
   player: Player;
   admin: boolean;
+  seasonId: string | null;
 }) {
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState(false);
@@ -118,7 +120,8 @@ export default function PlayerRow({
         </button>
       </div>
 
-      {/* Segmentirani odabir ekipe */}
+      {/* Segmentirani odabir ekipe (za odabranu sezonu) */}
+      {seasonId && (
       <div className="segmented">
         {teams.map((t) => {
           const active = player.team === t;
@@ -133,7 +136,7 @@ export default function PlayerRow({
               key={t}
               onClick={() =>
                 !active &&
-                startTransition(() => updatePlayerTeam(player.id, t))
+                startTransition(() => updatePlayerTeam(seasonId, player.id, t))
               }
               disabled={pending}
               data-active={active}
@@ -151,13 +154,14 @@ export default function PlayerRow({
               ) : (
                 <>
                   <KitChip team={t as "SPID" | "BELO"} size={14} />
-                  {TEAM_LABEL[t as "SPID" | "BELO"]}
+                  <TeamName team={t as "SPID" | "BELO"} />
                 </>
               )}
             </button>
           );
         })}
       </div>
+      )}
     </div>
   );
 }

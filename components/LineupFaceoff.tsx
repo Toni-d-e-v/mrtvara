@@ -1,7 +1,7 @@
 import { Goal } from "lucide-react";
 import type { Player, GoalWithNames } from "@/lib/types";
 import KitChip from "@/components/KitChip";
-import { TEAM_LABEL } from "@/lib/ui";
+import { TeamName } from "@/components/SeasonTheme";
 
 export default function LineupFaceoff({
   spid,
@@ -47,7 +47,7 @@ function TeamColumn({
       >
         <KitChip team={team} size={18} />
         <span className="eyebrow truncate text-xs" style={{ color }}>
-          {TEAM_LABEL[team]}
+          <TeamName team={team} />
         </span>
       </div>
       <ul className="divide-y divide-border/60">

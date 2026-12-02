@@ -1,38 +1,55 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type { Team } from "@/lib/types";
-
-const FILES: Record<Team, string> = {
-  SPID: "liqui-moly.png",
-  BELO: "formula.png",
-};
+import type { SeasonTeams, Team } from "@/lib/types";
 
 export type OgLogos = Partial<Record<Team, string>>;
 
-let cached: OgLogos | null = null;
+const cache = new Map<string, string | null>();
+
+const MIME: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+};
 
 /**
- * Loga ekipa kao data-URI. `next/og` ne može učitati relativne putanje pa se
- * PNG-ovi iz /public ubacuju inline. Ako čitanje ne uspije, kartica pada natrag
- * na monogram (vidi pozivatelje).
+ * Logo kao data-URI. `next/og` ne može učitati relativne putanje, pa se
+ * lokalni PNG-ovi iz /public čitaju s diska, a oni iz Storagea skidaju.
+ * Ako ne uspije, vraća null i kartica crta monogram.
  */
-export async function ogLogos(): Promise<OgLogos> {
-  if (cached) return cached;
+async function loadLogo(src: string | null): Promise<string | null> {
+  if (!src) return null;
+  if (cache.has(src)) return cache.get(src)!;
 
-  const out: OgLogos = {};
-  await Promise.all(
-    (Object.keys(FILES) as Team[]).map(async (team) => {
-      try {
-        const buf = await readFile(
-          path.join(process.cwd(), "public", "logos", FILES[team]),
-        );
-        out[team] = `data:image/png;base64,${buf.toString("base64")}`;
-      } catch {
-        // logo nedostupan — preskoči
+  let out: string | null = null;
+  try {
+    if (src.startsWith("/")) {
+      const file = path.join(process.cwd(), "public", path.normalize(src));
+      const mime = MIME[path.extname(file).toLowerCase()] ?? "image/png";
+      out = `data:${mime};base64,${(await readFile(file)).toString("base64")}`;
+    } else {
+      const res = await fetch(src);
+      if (res.ok) {
+        const mime = res.headers.get("content-type") ?? "image/png";
+        if (mime.startsWith("image/") && !mime.includes("svg")) {
+          const buf = Buffer.from(await res.arrayBuffer());
+          out = `data:${mime};base64,${buf.toString("base64")}`;
+        }
       }
-    }),
-  );
+    }
+  } catch {
+    out = null;
+  }
 
-  cached = out;
+  cache.set(src, out);
   return out;
+}
+
+export async function ogLogos(teams: SeasonTeams): Promise<OgLogos> {
+  const [spid, belo] = await Promise.all([
+    loadLogo(teams.SPID.logo),
+    loadLogo(teams.BELO.logo),
+  ]);
+  return { SPID: spid ?? undefined, BELO: belo ?? undefined };
 }

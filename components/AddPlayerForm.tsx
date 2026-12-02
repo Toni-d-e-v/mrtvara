@@ -4,12 +4,16 @@ import { useState, useTransition } from "react";
 import { Plus } from "lucide-react";
 import { addPlayer } from "@/lib/actions";
 import KitChip from "@/components/KitChip";
-import { TEAM_LABEL } from "@/lib/ui";
+import { TeamName } from "@/components/SeasonTheme";
 import type { PlayerTeam } from "@/lib/types";
 
 const TEAMS: PlayerTeam[] = ["SPID", "UNASSIGNED", "BELO"];
 
-export default function AddPlayerForm() {
+export default function AddPlayerForm({
+  seasonId,
+}: {
+  seasonId: string | null;
+}) {
   const [name, setName] = useState("");
   const [team, setTeam] = useState<PlayerTeam>("UNASSIGNED");
   const [error, setError] = useState<string | null>(null);
@@ -26,6 +30,7 @@ export default function AddPlayerForm() {
       const fd = new FormData();
       fd.set("name", trimmed);
       fd.set("team", team);
+      if (seasonId) fd.set("seasonId", seasonId);
       const res = await addPlayer(fd);
       if (res?.error) {
         setError(res.error);
@@ -47,6 +52,7 @@ export default function AddPlayerForm() {
         className="field"
       />
 
+      {seasonId && (
       <div className="segmented">
         {TEAMS.map((t) => {
           const active = team === t;
@@ -78,13 +84,14 @@ export default function AddPlayerForm() {
               ) : (
                 <>
                   <KitChip team={t as "SPID" | "BELO"} size={14} />
-                  {TEAM_LABEL[t as "SPID" | "BELO"]}
+                  <TeamName team={t as "SPID" | "BELO"} />
                 </>
               )}
             </button>
           );
         })}
       </div>
+      )}
 
       {error && <p className="text-[13px] text-loss">{error}</p>}
 

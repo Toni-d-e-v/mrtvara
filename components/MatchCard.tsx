@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { MatchSummary, Team } from "@/lib/types";
-import { formatDate, TEAM_LABEL } from "@/lib/ui";
+import { formatDate } from "@/lib/ui";
+import { TeamName } from "@/components/SeasonTheme";
 import TeamLogo from "@/components/TeamLogo";
 
 /** Jedan red: logo, ime ekipe i rezultat. Pobjednik ostaje pun, gubitnik se stiša. */
@@ -23,7 +24,7 @@ function TeamRow({
         className="min-w-0 flex-1 truncate text-[15px] font-semibold"
         style={{ color: lost ? "var(--muted)" : "var(--foreground)" }}
       >
-        {TEAM_LABEL[team]}
+        <TeamName team={team} />
       </span>
       {won && (
         <span

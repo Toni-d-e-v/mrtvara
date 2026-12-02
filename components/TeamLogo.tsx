@@ -1,16 +1,13 @@
-import Image from "next/image";
+"use client";
+
 import type { Team } from "@/lib/types";
-import { TEAM_LABEL } from "@/lib/ui";
+import { monogram } from "@/lib/teams";
+import { useTeam } from "@/components/SeasonTheme";
 
 /**
- * Službeni logo ekipe (LIQUI MOLY / FORMULA).
- * `width` je u px; visina se računa iz originalnog omjera slike.
+ * Logo ekipe u aktivnoj sezoni. `width` je u px; visina prati omjer slike.
+ * Bez loga crta monogram u boji ekipe.
  */
-const LOGO: Record<Team, { src: string; w: number; h: number }> = {
-  SPID: { src: "/logos/liqui-moly.png", w: 539, h: 348 },
-  BELO: { src: "/logos/formula.png", w: 296, h: 177 },
-};
-
 export default function TeamLogo({
   team,
   width = 72,
@@ -22,16 +19,35 @@ export default function TeamLogo({
   className?: string;
   priority?: boolean;
 }) {
-  const { src, w, h } = LOGO[team];
+  const t = useTeam(team);
+
+  if (!t.logo) {
+    return (
+      <span
+        className={`display grid place-items-center rounded-[6px] text-white ring-1 ring-white/10 ${className}`}
+        style={{
+          width,
+          height: Math.round(width * 0.62),
+          background: `linear-gradient(180deg, var(--${team.toLowerCase()}), var(--${team.toLowerCase()}-shade))`,
+          fontSize: Math.round(width * 0.3),
+        }}
+        aria-label={t.name}
+        role="img"
+      >
+        {monogram(t.name)}
+      </span>
+    );
+  }
 
   return (
-    <Image
-      src={src}
-      alt={TEAM_LABEL[team]}
+    // eslint-disable-next-line @next/next/no-img-element -- loga dolaze i iz Storagea
+    <img
+      src={t.logo}
+      alt={t.name}
       width={width}
-      height={Math.round((width * h) / w)}
-      priority={priority}
-      className={`rounded-[3px] ring-1 ring-white/10 ${className}`}
+      loading={priority ? "eager" : "lazy"}
+      className={`h-auto rounded-[3px] object-contain ring-1 ring-white/10 ${className}`}
+      style={{ width, maxHeight: width * 0.75 }}
     />
   );
 }

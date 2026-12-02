@@ -1,17 +1,30 @@
 import { ImageResponse } from "next/og";
 import { anonClient } from "@/lib/supabase/public";
 import { ogLogos } from "@/lib/og-logos";
+import { monogram, teamsOf } from "@/lib/teams";
+import type { Season } from "@/lib/types";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export const alt = "Mrtvara Liga — LIQUI MOLY vs FORMULA";
+// Omjer se mijenja nakon svake utakmice — osvježi karticu svakih 10 min.
+export const revalidate = 600;
+export const alt = "Mrtvara Liga — omjer aktualne sezone";
 
 export default async function Image() {
   const supabase = anonClient();
-  const [{ data: goals }, logos] = await Promise.all([
-    supabase.from("goals").select("match_id, team"),
-    ogLogos(),
-  ]);
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: seasons } = await supabase
+    .from("seasons")
+    .select("*")
+    .order("starts_on", { ascending: false });
+  const list = (seasons ?? []) as Season[];
+  const season =
+    list.find((s) => s.starts_on <= today) ?? list[list.length - 1] ?? null;
+  const teams = teamsOf(season);
+
+  let gq = supabase.from("goals").select("match_id, team, matches!inner(season_id)");
+  if (season) gq = gq.eq("matches.season_id", season.id);
+  const [{ data: goals }, logos] = await Promise.all([gq, ogLogos(teams)]);
 
   const perMatch = new Map<string, { s: number; b: number }>();
   for (const g of goals ?? []) {
@@ -78,16 +91,16 @@ export default async function Image() {
           MRTVARA <span style={{ color: "#4c8dff" }}>LIGA</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 50 }}>
-          {chip("#2f6bff", "LM", logos.SPID)}
+          {chip(teams.SPID.color, monogram(teams.SPID.name), logos.SPID)}
           <div style={{ display: "flex", fontSize: 130, fontWeight: 800 }}>
-            <span style={{ color: "#2f6bff" }}>{spidWins}</span>
+            <span style={{ color: teams.SPID.color }}>{spidWins}</span>
             <span style={{ color: "#6b7385", margin: "0 22px" }}>:</span>
-            <span style={{ color: "#e23744" }}>{beloWins}</span>
+            <span style={{ color: teams.BELO.color }}>{beloWins}</span>
           </div>
-          {chip("#e23744", "F", logos.BELO)}
+          {chip(teams.BELO.color, monogram(teams.BELO.name), logos.BELO)}
         </div>
         <div style={{ display: "flex", fontSize: 28, color: "#9aa3b2", marginTop: 40, letterSpacing: 4 }}>
-          OMJER POBJEDA SVIH VREMENA
+          {(season?.name ?? "Omjer pobjeda").toUpperCase()}
         </div>
       </div>
     ),

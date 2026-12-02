@@ -3,9 +3,11 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Crown } from "lucide-react";
-import type { Player, Team } from "@/lib/types";
+import type { Player, Season, Team } from "@/lib/types";
 import { createMatch } from "@/lib/actions";
+import { teamsOf } from "@/lib/teams";
 import KitChip from "@/components/KitChip";
+import SeasonTheme from "@/components/SeasonTheme";
 
 type Assignment = Record<string, Team | "OUT">;
 
@@ -17,7 +19,29 @@ function nextFriday(): string {
   return d.toISOString().slice(0, 10);
 }
 
-export default function NewMatchForm({ players }: { players: Player[] }) {
+function initialAssignment(players: Player[]): Assignment {
+  const init: Assignment = {};
+  for (const p of players)
+    init[p.id] = p.team === "SPID" || p.team === "BELO" ? p.team : "OUT";
+  return init;
+}
+
+/** `rosters` je poredan od najnovije sezone; utakmica ide u sezonu po datumu. */
+function rosterFor(
+  rosters: { season: Season; players: Player[] }[],
+  date: string,
+) {
+  return (
+    rosters.find((r) => r.season.starts_on <= date) ??
+    rosters[rosters.length - 1]
+  );
+}
+
+export default function NewMatchForm({
+  rosters,
+}: {
+  rosters: { season: Season; players: Player[] }[];
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -25,12 +49,19 @@ export default function NewMatchForm({ players }: { players: Player[] }) {
   const [spidGk, setSpidGk] = useState<string | null>(null);
   const [beloGk, setBeloGk] = useState<string | null>(null);
 
-  const [assign, setAssign] = useState<Assignment>(() => {
-    const init: Assignment = {};
-    for (const p of players)
-      init[p.id] = p.team === "SPID" || p.team === "BELO" ? p.team : "OUT";
-    return init;
-  });
+  const { season, players } = rosterFor(rosters, date);
+  const [assign, setAssign] = useState<Assignment>(() =>
+    initialAssignment(players),
+  );
+  const [assignSeason, setAssignSeason] = useState(season.id);
+
+  // Datum prešao u drugu sezonu → postave iz sastava te sezone.
+  if (assignSeason !== season.id) {
+    setAssignSeason(season.id);
+    setAssign(initialAssignment(players));
+    setSpidGk(null);
+    setBeloGk(null);
+  }
 
   const counts = useMemo(() => {
     let spid = 0;
@@ -75,6 +106,7 @@ export default function NewMatchForm({ players }: { players: Player[] }) {
   }
 
   return (
+    <SeasonTheme teams={teamsOf(season)}>
     <div className="space-y-4">
       <div>
         <label className="eyebrow mb-1.5 block text-[11px] text-muted">
@@ -83,9 +115,13 @@ export default function NewMatchForm({ players }: { players: Player[] }) {
         <input
           type="date"
           value={date}
-          onChange={(e) => setDate(e.target.value)}
+          onChange={(e) => e.target.value && setDate(e.target.value)}
           className="field font-mono"
         />
+        <p className="mt-1.5 px-1 text-[12px] text-muted-2">
+          Ide u <span className="text-foreground">{season.name}</span> ·{" "}
+          {season.spid_name} vs {season.belo_name}
+        </p>
       </div>
 
       <div className="flex items-center justify-between rounded-md border border-border bg-surface px-3 py-2">
@@ -153,6 +189,7 @@ export default function NewMatchForm({ players }: { players: Player[] }) {
         {pending ? "Spremam…" : "Kreiraj utakmicu"}
       </button>
     </div>
+    </SeasonTheme>
   );
 }
 

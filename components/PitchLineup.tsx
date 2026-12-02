@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Player, GoalWithNames } from "@/lib/types";
 import KitChip from "@/components/KitChip";
 import TeamLogo from "@/components/TeamLogo";
-import { TEAM_LABEL } from "@/lib/ui";
+import { TeamName } from "@/components/SeasonTheme";
 
 /** Rasporedi igrače u formacijske redove: vratar + ostatak u do 3 linije. */
 function formationRows(players: Player[]): Player[][] {
@@ -119,13 +119,13 @@ export default function PitchLineup({
       <div className="pointer-events-none absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-1.5">
         <TeamLogo team="SPID" width={34} />
         <span className="eyebrow text-[11px] text-white/90">
-          {TEAM_LABEL.SPID}
+          <TeamName team="SPID" />
         </span>
       </div>
       <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5">
         <TeamLogo team="BELO" width={34} />
         <span className="eyebrow text-[11px] text-white/90">
-          {TEAM_LABEL.BELO}
+          <TeamName team="BELO" />
         </span>
       </div>
 

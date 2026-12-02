@@ -1,16 +1,15 @@
+"use client";
+
+import { useId } from "react";
 import type { Team } from "@/lib/types";
-import { TEAM_LABEL } from "@/lib/ui";
+import { monogram } from "@/lib/teams";
+import { useTeam } from "@/components/SeasonTheme";
 
 /**
- * Klupski grb (SVG štit) sa službenim logom ekipe.
- * LIQUI MOLY — plavi štit s chevronom i logom.
- * FORMULA — crveni štit s trkaćim prugama i „F" znakom.
+ * Klupski grb (SVG štit) u boji ekipe aktivne sezone, sa znakom (badge),
+ * logom ili monogramom u sredini.
+ * SPID strana ima chevron, BELO trkaće pruge — da se razlikuju i bez boje.
  */
-const LOGO: Record<Team, { src: string; w: number; h: number }> = {
-  SPID: { src: "/logos/liqui-moly.png", w: 74, h: 48 },
-  BELO: { src: "/logos/formula-mark.png", w: 56, h: 56 },
-};
-
 export default function Crest({
   team,
   size = 48,
@@ -20,11 +19,14 @@ export default function Crest({
   size?: number;
   className?: string;
 }) {
+  const t = useTeam(team);
   const isSpid = team === "SPID";
   const base = isSpid ? "var(--spid)" : "var(--belo)";
   const shade = isSpid ? "var(--spid-shade)" : "var(--belo-shade)";
-  const gid = `crest-${team}`;
-  const logo = LOGO[team];
+  const gid = `crest-${team}-${useId().replace(/:/g, "")}`;
+  const mark = t.badge ?? t.logo;
+  // Kvadratni znak ide veći, široki wordmark uži da stane u štit.
+  const box = t.badge ? { w: 56, h: 56 } : { w: 74, h: 48 };
 
   return (
     <svg
@@ -32,7 +34,7 @@ export default function Crest({
       height={size * 1.2}
       viewBox="0 0 100 120"
       className={className}
-      aria-label={TEAM_LABEL[team]}
+      aria-label={t.name}
       role="img"
     >
       <defs>
@@ -45,7 +47,6 @@ export default function Crest({
         </clipPath>
       </defs>
 
-      {/* Štit */}
       <path
         d="M50 4 L94 20 V62 C94 90 74 110 50 116 C26 110 6 90 6 62 V20 Z"
         fill={`url(#${gid})`}
@@ -53,7 +54,6 @@ export default function Crest({
         strokeWidth="2.5"
       />
 
-      {/* Motiv po ekipi */}
       <g clipPath={`url(#${gid}-clip)`}>
         {isSpid ? (
           <path
@@ -82,15 +82,28 @@ export default function Crest({
         )}
       </g>
 
-      {/* Službeni logo */}
-      <image
-        href={logo.src}
-        x={(100 - logo.w) / 2}
-        y={56 - logo.h / 2}
-        width={logo.w}
-        height={logo.h}
-        preserveAspectRatio="xMidYMid meet"
-      />
+      {mark ? (
+        <image
+          href={mark}
+          x={(100 - box.w) / 2}
+          y={56 - box.h / 2}
+          width={box.w}
+          height={box.h}
+          preserveAspectRatio="xMidYMid meet"
+        />
+      ) : (
+        <text
+          x="50"
+          y="66"
+          textAnchor="middle"
+          fontSize="30"
+          fontWeight="800"
+          fill="#fff"
+          style={{ fontFamily: "var(--font-display), sans-serif" }}
+        >
+          {monogram(t.name)}
+        </text>
+      )}
     </svg>
   );
 }

@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 import { anonClient } from "@/lib/supabase/public";
 import { ogLogos } from "@/lib/og-logos";
+import { monogram, teamsOf } from "@/lib/teams";
+import type { Season } from "@/lib/types";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -62,7 +64,7 @@ export default async function Image({
 
   const { data: match } = await supabase
     .from("matches")
-    .select("match_date")
+    .select("match_date, season:season_id(*)")
     .eq("id", id)
     .maybeSingle();
   const { data: goals } = await supabase
@@ -70,7 +72,8 @@ export default async function Image({
     .select("team")
     .eq("match_id", id);
 
-  const logos = await ogLogos();
+  const teams = teamsOf((match?.season as unknown as Season | null) ?? null);
+  const logos = await ogLogos(teams);
 
   const spid = (goals ?? []).filter((g) => g.team === "SPID").length;
   const belo = (goals ?? []).filter((g) => g.team === "BELO").length;
@@ -106,13 +109,23 @@ export default async function Image({
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 40 }}>
-          <TeamSide name="LIQUI MOLY" color="#2f6bff" mono="LM" logo={logos.SPID} />
+          <TeamSide
+            name={teams.SPID.name}
+            color={teams.SPID.color}
+            mono={monogram(teams.SPID.name)}
+            logo={logos.SPID}
+          />
           <div style={{ display: "flex", alignItems: "center", fontSize: 150, fontWeight: 800 }}>
             <span>{spid}</span>
             <span style={{ color: "#6b7385", margin: "0 24px" }}>:</span>
             <span>{belo}</span>
           </div>
-          <TeamSide name="FORMULA" color="#e23744" mono="F" logo={logos.BELO} />
+          <TeamSide
+            name={teams.BELO.name}
+            color={teams.BELO.color}
+            mono={monogram(teams.BELO.name)}
+            logo={logos.BELO}
+          />
         </div>
 
         <div style={{ display: "flex", fontSize: 30, color: "#9aa3b2", marginTop: 36 }}>

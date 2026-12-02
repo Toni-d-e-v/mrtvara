@@ -39,14 +39,20 @@ function Step({ player, rank }: { player: PlayerStats; rank: number }) {
   );
 }
 
-export default function Podium({ top }: { top: PlayerStats[] }) {
+export default function Podium({
+  top,
+  title = "Podij sezone",
+}: {
+  top: PlayerStats[];
+  title?: string;
+}) {
   if (top.length === 0) return null;
   const [first, second, third] = top;
 
   return (
     <section className="card p-4">
       <h2 className="eyebrow mb-3 text-[11px] text-muted-2">
-        Podij sezone · golovi
+        {title} · golovi
       </h2>
       <div className="flex items-end gap-2">
         {second ? <Step player={second} rank={1} /> : <div className="flex-1" />}

@@ -2,34 +2,65 @@ import { createClient } from "@/lib/supabase/server";
 import type {
   Player,
   PlayerStats,
+  PlayerTeam,
   GoalWithNames,
   MatchSummary,
   Match,
+  Season,
   Team,
 } from "@/lib/types";
 import type { Result } from "@/lib/stats";
+import { getSeasons } from "@/lib/season";
 
-export async function getPlayers(): Promise<Player[]> {
+/** Svi igrači; `team` je njihova ekipa u zadanoj sezoni (inače UNASSIGNED). */
+export async function getPlayers(seasonId: string | null): Promise<Player[]> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("players")
-    .select("*")
-    .order("name", { ascending: true });
-  return data ?? [];
+  const [{ data: players }, { data: assigned }] = await Promise.all([
+    supabase
+      .from("players")
+      .select("id, name, created_at")
+      .order("name", { ascending: true }),
+    seasonId
+      ? supabase
+          .from("season_players")
+          .select("player_id, team")
+          .eq("season_id", seasonId)
+      : Promise.resolve({ data: [] as { player_id: string; team: Team }[] }),
+  ]);
+
+  const teamOf = new Map(
+    (assigned ?? []).map((a) => [a.player_id as string, a.team as Team]),
+  );
+  return (players ?? []).map((p) => ({
+    ...(p as Omit<Player, "team">),
+    team: teamOf.get(p.id as string) ?? "UNASSIGNED",
+  }));
 }
 
-export async function getMatches(): Promise<MatchSummary[]> {
+/** Utakmice sezone (ili sve ako je seasonId null), najnovije prve. */
+export async function getMatches(
+  seasonId: string | null = null,
+): Promise<MatchSummary[]> {
   const supabase = await createClient();
-  const { data: matches } = await supabase
+  let q = supabase
     .from("matches")
     .select("*")
-    .order("match_date", { ascending: false });
+    .order("match_date", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (seasonId) q = q.eq("season_id", seasonId);
+  const { data: matches } = await q;
 
   if (!matches || matches.length === 0) return [];
 
-  const { data: goals } = await supabase
-    .from("goals")
-    .select("match_id, team");
+  // Za jednu sezonu filtriraj golove po njenim utakmicama; za sve sezone
+  // dohvati sve (lista id-eva bi narasla preko granice URL-a).
+  let gq = supabase.from("goals").select("match_id, team");
+  if (seasonId)
+    gq = gq.in(
+      "match_id",
+      matches.map((m) => m.id),
+    );
+  const { data: goals } = await gq;
 
   const scores = new Map<string, { spid: number; belo: number }>();
   for (const g of goals ?? []) {
@@ -48,6 +79,7 @@ export async function getMatches(): Promise<MatchSummary[]> {
 
 export interface MatchDetail {
   match: Match;
+  season: Season | null;
   spidLineup: Player[];
   beloLineup: Player[];
   goals: GoalWithNames[];
@@ -114,8 +146,12 @@ export async function getMatch(id: string): Promise<MatchDetail | null> {
   const spidScore = goals.filter((g) => g.team === "SPID").length;
   const beloScore = goals.filter((g) => g.team === "BELO").length;
 
+  const seasons = await getSeasons();
+  const season = seasons.find((s) => s.id === match.season_id) ?? null;
+
   return {
     match: match as Match,
+    season,
     spidLineup,
     beloLineup,
     goals,
@@ -124,10 +160,54 @@ export async function getMatch(id: string): Promise<MatchDetail | null> {
   };
 }
 
-export async function getPlayerStats(): Promise<PlayerStats[]> {
+/** Statistika jedne sezone, sirovi redovi iz view-a. */
+async function seasonStatRows(seasonId: string | null): Promise<PlayerStats[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("player_stats").select("*");
+  let q = supabase.from("player_season_stats").select("*");
+  if (seasonId) q = q.eq("season_id", seasonId);
+  const { data } = await q;
   return (data ?? []) as PlayerStats[];
+}
+
+/**
+ * Statistika igrača za sezonu. Za `seasonId = null` zbraja sve sezone, a
+ * ekipa (dres uz ime) uzima se iz `teamSeasonId` (aktualna sezona).
+ */
+export async function getPlayerStats(
+  seasonId: string | null,
+  teamSeasonId: string | null = seasonId,
+): Promise<PlayerStats[]> {
+  const rows = await seasonStatRows(seasonId);
+  if (seasonId) return rows;
+  return sumStats(rows, teamSeasonId);
+}
+
+function sumStats(
+  rows: PlayerStats[],
+  teamSeasonId: string | null,
+): PlayerStats[] {
+  const byPlayer = new Map<string, PlayerStats>();
+  for (const r of rows) {
+    const cur = byPlayer.get(r.player_id);
+    const team: PlayerTeam =
+      r.season_id === teamSeasonId ? r.team : (cur?.team ?? "UNASSIGNED");
+    if (!cur) {
+      byPlayer.set(r.player_id, { ...r, season_id: undefined, team });
+      continue;
+    }
+    cur.team = team;
+    cur.appearances += r.appearances;
+    cur.goals += r.goals;
+    cur.assists += r.assists;
+    cur.wins += r.wins;
+    cur.losses += r.losses;
+    cur.draws += r.draws;
+  }
+  return [...byPlayer.values()];
+}
+
+export interface SeasonLine extends PlayerStats {
+  season: Season;
 }
 
 export interface GoalLogEntry {
@@ -136,11 +216,15 @@ export interface GoalLogEntry {
   date: string;
   minute: number | null;
   team: Team;
+  seasonId: string;
 }
 
 export interface PlayerProfile {
   player: Player;
+  /** Sezona čija se ekipa prikazuje (zadnja u kojoj je igrač bio). */
+  teamSeason: Season | null;
   stats: PlayerStats | null;
+  seasonLines: SeasonLine[];
   goalLog: GoalLogEntry[];
   form: Result[]; // kronološki, zadnjih 5
   wins: number;
@@ -158,15 +242,16 @@ export async function getPlayerProfile(
 
   const { data: player } = await supabase
     .from("players")
-    .select("*")
+    .select("id, name, created_at")
     .eq("id", id)
     .maybeSingle();
   if (!player) return null;
 
-  const [allStats, matches, { data: lineups }, { data: goalRows }] =
+  const [seasons, rows, matches, { data: lineups }, { data: goalRows }] =
     await Promise.all([
-      getPlayerStats(),
-      getMatches(),
+      getSeasons(),
+      seasonStatRows(null),
+      getMatches(null),
       supabase.from("match_lineups").select("match_id, team").eq("player_id", id),
       supabase
         .from("goals")
@@ -174,6 +259,18 @@ export async function getPlayerProfile(
         .eq("scorer_id", id),
     ]);
 
+  const seasonById = new Map(seasons.map((s) => [s.id, s]));
+  const mine = rows.filter((r) => r.player_id === id);
+  const seasonLines: SeasonLine[] = mine
+    .filter((r) => r.season_id && seasonById.has(r.season_id))
+    .map((r) => ({ ...r, season: seasonById.get(r.season_id!)! }))
+    .sort((a, b) => b.season.starts_on.localeCompare(a.season.starts_on));
+
+  // Ekipa: zadnja sezona u kojoj je igrač dodijeljen.
+  const teamLine = seasonLines.find((l) => l.team !== "UNASSIGNED") ?? null;
+  const teamSeason = teamLine?.season ?? null;
+
+  const allStats = sumStats(rows, teamSeason?.id ?? null);
   const stats = allStats.find((s) => s.player_id === id) ?? null;
 
   const maxGoals = Math.max(0, ...allStats.map((s) => s.goals));
@@ -188,14 +285,15 @@ export async function getPlayerProfile(
     byMatch.set(g.match_id, (byMatch.get(g.match_id) ?? 0) + 1);
   const maxGoalsInMatch = Math.max(0, ...byMatch.values());
 
-  const matchDate = new Map(matches.map((m) => [m.id, m.match_date]));
+  const matchById = new Map(matches.map((m) => [m.id, m]));
   const goalLog: GoalLogEntry[] = (goalRows ?? [])
     .map((g) => ({
       id: g.id as string,
       matchId: g.match_id as string,
-      date: matchDate.get(g.match_id as string) ?? "",
+      date: matchById.get(g.match_id as string)?.match_date ?? "",
       minute: g.minute as number | null,
       team: g.team as Team,
+      seasonId: matchById.get(g.match_id as string)?.season_id ?? "",
     }))
     .sort((a, b) => b.date.localeCompare(a.date));
 
@@ -221,8 +319,13 @@ export async function getPlayerProfile(
   }
 
   return {
-    player: player as Player,
+    player: {
+      ...(player as Omit<Player, "team">),
+      team: teamLine?.team ?? "UNASSIGNED",
+    },
+    teamSeason,
     stats,
+    seasonLines,
     goalLog,
     form: results.slice(-5),
     wins,

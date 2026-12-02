@@ -4,13 +4,40 @@ export type PlayerTeam = Team | "UNASSIGNED";
 export interface Player {
   id: string;
   name: string;
+  /** Ekipa u sezoni za koju je igrač učitan (season_players). */
   team: PlayerTeam;
   created_at: string;
 }
 
+export interface Season {
+  id: string;
+  name: string;
+  starts_on: string;
+  spid_name: string;
+  spid_color: string;
+  spid_logo: string | null;
+  spid_badge: string | null;
+  belo_name: string;
+  belo_color: string;
+  belo_logo: string | null;
+  belo_badge: string | null;
+  created_at: string;
+}
+
+/** Kako se jedna strana (SPID/BELO) zove i izgleda u nekoj sezoni. */
+export interface TeamIdentity {
+  name: string;
+  color: string;
+  logo: string | null;
+  badge: string | null;
+}
+
+export type SeasonTeams = Record<Team, TeamIdentity>;
+
 export interface Match {
   id: string;
   match_date: string;
+  season_id: string;
   created_at: string;
 }
 
@@ -32,6 +59,7 @@ export interface Goal {
 }
 
 export interface PlayerStats {
+  season_id?: string;
   player_id: string;
   name: string;
   team: PlayerTeam;

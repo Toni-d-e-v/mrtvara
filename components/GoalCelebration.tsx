@@ -6,15 +6,15 @@ import confetti from "canvas-confetti";
 import { createClient } from "@/lib/supabase/client";
 import { playGoalSound } from "@/lib/sound";
 import type { Team } from "@/lib/types";
-
-const TEAM_HEX: Record<Team, string[]> = {
-  SPID: ["#2f6bff", "#7aa8ff", "#ffffff"],
-  BELO: ["#e23744", "#ff7a84", "#ffffff"],
-};
+import { tint } from "@/lib/teams";
+import { useTeams } from "@/components/SeasonTheme";
 
 export default function GoalCelebration({ matchId }: { matchId: string }) {
   const router = useRouter();
   const [burst, setBurst] = useState<{ team: Team; key: number } | null>(null);
+  const teams = useTeams();
+  const spidHex = teams.SPID.color;
+  const beloHex = teams.BELO.color;
 
   useEffect(() => {
     const supabase = createClient();
@@ -26,7 +26,8 @@ export default function GoalCelebration({ matchId }: { matchId: string }) {
       setBurst({ team, key: performance.now() });
       window.setTimeout(() => setBurst(null), 1700);
       if (reduced) return;
-      const colors = TEAM_HEX[team];
+      const hex = team === "SPID" ? spidHex : beloHex;
+      const colors = [hex, tint(hex), "#ffffff"];
       const base = {
         spread: 75,
         startVelocity: 45,
@@ -83,10 +84,10 @@ export default function GoalCelebration({ matchId }: { matchId: string }) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [matchId, router]);
+  }, [matchId, router, spidHex, beloHex]);
 
   if (!burst) return null;
-  const hex = burst.team === "SPID" ? "#2f6bff" : "#e23744";
+  const hex = burst.team === "SPID" ? spidHex : beloHex;
 
   return (
     <div

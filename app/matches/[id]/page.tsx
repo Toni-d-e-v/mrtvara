@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getMatch } from "@/lib/queries";
-import { formatDate, TEAM_LABEL } from "@/lib/ui";
+import { formatDate } from "@/lib/ui";
+import SeasonTheme from "@/components/SeasonTheme";
+import { teamsOf } from "@/lib/teams";
 import { isAdmin } from "@/lib/auth";
 import ScoreHeader from "@/components/ScoreHeader";
 import MatchTabs from "@/components/MatchTabs";
@@ -24,8 +26,9 @@ export async function generateMetadata({
   const { id } = await params;
   const detail = await getMatch(id);
   if (!detail) return { title: "Utakmica — Mrtvara Liga" };
-  const title = `${TEAM_LABEL.SPID} ${detail.spidScore} : ${detail.beloScore} ${TEAM_LABEL.BELO}`;
-  const description = `Mrtvara Liga — ${formatDate(detail.match.match_date)}`;
+  const teams = teamsOf(detail.season);
+  const title = `${teams.SPID.name} ${detail.spidScore} : ${detail.beloScore} ${teams.BELO.name}`;
+  const description = `Mrtvara Liga${detail.season ? ` · ${detail.season.name}` : ""} — ${formatDate(detail.match.match_date)}`;
   return {
     title,
     description,
@@ -47,11 +50,13 @@ export default async function MatchPage({
   const mvp = matchMvp(detail.goals);
 
   return (
+    <SeasonTheme teams={teamsOf(detail.season)}>
     <div className="space-y-4">
       <GoalCelebration matchId={detail.match.id} />
 
       <ScoreHeader
         date={detail.match.match_date}
+        seasonName={detail.season?.name ?? null}
         spidScore={detail.spidScore}
         beloScore={detail.beloScore}
       />
@@ -86,5 +91,6 @@ export default async function MatchPage({
 
       {admin && <DeleteMatchButton id={detail.match.id} />}
     </div>
+    </SeasonTheme>
   );
 }

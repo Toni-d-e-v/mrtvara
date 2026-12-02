@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Swords, BarChart3, Users, type LucideIcon } from "lucide-react";
+import { Swords, BarChart3, Users, Trophy, type LucideIcon } from "lucide-react";
 
 const items: { href: string; label: string; Icon: LucideIcon }[] = [
   { href: "/", label: "Utakmice", Icon: Swords },
   { href: "/stats", label: "Statistika", Icon: BarChart3 },
   { href: "/players", label: "Igrači", Icon: Users },
+  { href: "/seasons", label: "Sezone", Icon: Trophy },
 ];
 
 export default function BottomNav() {
@@ -15,7 +16,7 @@ export default function BottomNav() {
 
   return (
     <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(14px,env(safe-area-inset-bottom))]">
-      <div className="nav-island pointer-events-auto mx-auto flex max-w-[21rem] gap-1 p-1.5">
+      <div className="nav-island pointer-events-auto mx-auto flex max-w-[24rem] gap-1 p-1.5">
         {items.map(({ href, label, Icon }) => {
           const active =
             href === "/"

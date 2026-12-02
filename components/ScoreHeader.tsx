@@ -1,22 +1,31 @@
-import { formatDate, TEAM_LABEL } from "@/lib/ui";
+import { formatDate } from "@/lib/ui";
+import { TeamName } from "@/components/SeasonTheme";
 import Crest from "@/components/Crest";
 import AnimatedScore from "@/components/AnimatedScore";
 
 export default function ScoreHeader({
   date,
+  seasonName = null,
   spidScore,
   beloScore,
 }: {
   date: string;
+  seasonName?: string | null;
   spidScore: number;
   beloScore: number;
 }) {
   const result =
-    spidScore > beloScore
-      ? `Pobjeda ${TEAM_LABEL.SPID}`
-      : beloScore > spidScore
-        ? `Pobjeda ${TEAM_LABEL.BELO}`
-        : "Neriješeno";
+    spidScore > beloScore ? (
+      <>
+        Pobjeda <TeamName team="SPID" />
+      </>
+    ) : beloScore > spidScore ? (
+      <>
+        Pobjeda <TeamName team="BELO" />
+      </>
+    ) : (
+      "Neriješeno"
+    );
 
   return (
     <section className="relative card overflow-hidden">
@@ -31,13 +40,14 @@ export default function ScoreHeader({
       <div className="relative px-5 py-5">
         <div className="mb-4 text-center text-[13px] tabular-nums text-muted-2">
           {formatDate(date)}
+          {seasonName && <span className="text-muted-2/80"> · {seasonName}</span>}
         </div>
 
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div className="flex flex-col items-center gap-2">
             <Crest team="SPID" size={46} className="pop-in" />
             <span className="eyebrow text-center text-xs text-spid">
-              {TEAM_LABEL.SPID}
+              <TeamName team="SPID" />
             </span>
           </div>
 
@@ -53,7 +63,7 @@ export default function ScoreHeader({
               className="eyebrow text-center text-xs"
               style={{ color: "var(--belo)" }}
             >
-              {TEAM_LABEL.BELO}
+              <TeamName team="BELO" />
             </span>
           </div>
         </div>

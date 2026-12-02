@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import type { Player, Team } from "@/lib/types";
 import { addGoal } from "@/lib/actions";
 import KitChip from "@/components/KitChip";
-import { TEAM_LABEL } from "@/lib/ui";
+import { TeamName } from "@/components/SeasonTheme";
 
 export default function GoalForm({
   matchId,
@@ -77,7 +77,7 @@ export default function GoalForm({
               }}
             >
               <KitChip team={t} size={16} />
-              <span className="truncate">{TEAM_LABEL[t]}</span>
+              <span className="truncate"><TeamName team={t} /></span>
             </button>
           );
         })}

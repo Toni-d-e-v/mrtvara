@@ -8,6 +8,9 @@ import IntroSplash from "@/components/IntroSplash";
 import KitChip from "@/components/KitChip";
 import SoundToggle from "@/components/SoundToggle";
 import { isAdmin } from "@/lib/auth";
+import { getCurrentSeason } from "@/lib/season";
+import { teamsOf } from "@/lib/teams";
+import SeasonTheme from "@/components/SeasonTheme";
 import { signOut } from "@/lib/actions";
 
 // Inter Tight za naslove i rezultate, Inter za tekst — blizu SF Pro Display/Text.
@@ -36,7 +39,7 @@ const siteUrl =
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "Mrtvara Liga",
-  description: "LIQUI MOLY vs FORMULA — vječiti derbi s Mrtvare. Rezultati, golovi i statistika.",
+  description: "Petkovni derbi s Mrtvare. Rezultati, golovi i statistika kroz sezone.",
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Mrtvara" },
   icons: {
     icon: "/icons/icon-192.png",
@@ -53,7 +56,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const admin = await isAdmin();
+  const [admin, season] = await Promise.all([isAdmin(), getCurrentSeason()]);
 
   return (
     <html
@@ -61,6 +64,7 @@ export default async function RootLayout({
       className={`${display.variable} ${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <SeasonTheme teams={teamsOf(season)}>
         {/* Špica ide jednom po sesiji; odluka pada prije prvog paint-a da
             sadržaj aplikacije ne bljesne ispod nje. */}
         <script
@@ -105,6 +109,7 @@ export default async function RootLayout({
         </main>
 
         <BottomNav />
+        </SeasonTheme>
       </body>
     </html>
   );

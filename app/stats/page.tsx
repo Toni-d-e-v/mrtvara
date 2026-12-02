@@ -5,12 +5,26 @@ import Leaderboard from "@/components/Leaderboard";
 import Podium from "@/components/Podium";
 import KitChip from "@/components/KitChip";
 import RealtimeRefresher from "@/components/RealtimeRefresher";
+import SeasonPicker from "@/components/SeasonPicker";
+import SeasonTheme from "@/components/SeasonTheme";
 import { seasonPodium } from "@/lib/stats";
+import { resolveSeason, ALL_SEASONS } from "@/lib/season";
+import { teamsOf } from "@/lib/teams";
 
 export const dynamic = "force-dynamic";
 
-export default async function StatsPage() {
-  const stats = await getPlayerStats();
+export default async function StatsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ sezona?: string | string[] }>;
+}) {
+  const sel = await resolveSeason((await searchParams).sezona);
+  const stats = (
+    await getPlayerStats(
+      sel.all ? null : (sel.selected?.id ?? null),
+      sel.all ? (sel.current?.id ?? null) : (sel.selected?.id ?? null),
+    )
+  ).filter((s) => s.appearances + s.goals + s.assists > 0 || !sel.all);
 
   const table = [...stats].sort(
     (a, b) =>
@@ -21,11 +35,24 @@ export default async function StatsPage() {
   );
 
   return (
+    <SeasonTheme teams={teamsOf(sel.all ? sel.current : sel.selected)}>
     <div className="space-y-4">
       <RealtimeRefresher />
-      <h1 className="display text-[28px] leading-tight">Statistika</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="display text-[28px] leading-tight">Statistika</h1>
+        {sel.seasons.length > 0 && (
+          <SeasonPicker
+            seasons={sel.seasons}
+            value={sel.all ? ALL_SEASONS : (sel.selected?.id ?? "")}
+            currentId={sel.current?.id ?? null}
+          />
+        )}
+      </div>
 
-      <Podium top={seasonPodium(stats)} />
+      <Podium
+        top={seasonPodium(stats)}
+        title={sel.all ? "Podij svih vremena" : "Podij sezone"}
+      />
 
       <Leaderboard title="Najbolji strijelci" Icon={Goal} stats={stats} metric="goals" />
       <Leaderboard title="Najbolji asistenti" Icon={Footprints} stats={stats} metric="assists" />
@@ -81,5 +108,6 @@ export default async function StatsPage() {
         </div>
       </section>
     </div>
+    </SeasonTheme>
   );
 }
